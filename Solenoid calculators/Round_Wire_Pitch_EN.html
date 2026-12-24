@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solenoid winding calculator · round wire</title><style>
+  :root{
+    --bg:#f5f7fa;
+    --card:#ffffff;
+    --text:#1f2937;
+    --muted:#667085;
+    --line:#d9dee7;
+    --accent:#2457d6;
+    --accent2:#eaf0ff;
+    --best:#eaf7ee;
+    --warn:#fff4e5;
+    --bad:#fdecec;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:Segoe UI, Arial, sans-serif;
+    background:var(--bg);
+    color:var(--text);
+  }
+  .wrap{
+    max-width:1400px;
+    margin:0 auto;
+    padding:24px;
+  }
+  h1{font-size:28px;margin:0 0 6px}
+  h2{font-size:20px;margin:0 0 16px}
+  .subtitle{color:var(--muted);margin:0 0 22px}
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:20px;
+    margin-bottom:18px;
+    box-shadow:0 2px 8px rgba(16,24,40,.04);
+  }
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(4,minmax(190px,1fr));
+    gap:14px 16px;
+  }
+  label{
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    font-size:13px;
+    color:var(--muted);
+  }
+  input,select{
+    width:100%;
+    padding:9px 10px;
+    border:1px solid #bfc7d4;
+    border-radius:8px;
+    font-size:15px;
+    color:var(--text);
+    background:#fff;
+  }
+  input:focus,select:focus{
+    outline:none;
+    border-color:var(--accent);
+    box-shadow:0 0 0 3px rgba(36,87,214,.12);
+  }
+  .actions{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-top:18px;
+    align-items:center;
+  }
+  button{
+    border:0;
+    border-radius:9px;
+    padding:10px 16px;
+    font-size:15px;
+    cursor:pointer;
+  }
+  .primary{background:var(--accent);color:white}
+  .secondary{background:#eef1f5;color:#25324a}
+  .note{
+    font-size:13px;
+    color:var(--muted);
+    margin-top:12px;
+    line-height:1.45;
+  }
+  .status{
+    padding:10px 12px;
+    border-radius:8px;
+    margin-top:14px;
+    display:none;
+  }
+  .status.ok{display:block;background:var(--best)}
+  .status.warn{display:block;background:var(--warn)}
+  .status.bad{display:block;background:var(--bad)}
+  .table-wrap{overflow-x:auto}
+  table{
+    width:100%;
+    border-collapse:collapse;
+    min-width:1260px;
+    font-variant-numeric:tabular-nums;
+  }
+  th,td{
+    border-bottom:1px solid var(--line);
+    padding:9px 8px;
+    text-align:right;
+    white-space:nowrap;
+    font-size:13px;
+  }
+  th{
+    background:#f7f9fc;
+    color:#475467;
+    position:sticky;
+    top:0;
+    z-index:1;
+  }
+  th:first-child,td:first-child{text-align:center}
+  tr.best{background:var(--best)}
+  tr.no-solution{background:#fafafa;color:#98a2b3}
+  .badge{
+    display:inline-block;
+    padding:3px 8px;
+    border-radius:999px;
+    background:#dff2e5;
+    color:#166534;
+    font-size:12px;
+    margin-left:8px;
+  }
+  .passport{
+    display:grid;
+    grid-template-columns:repeat(4,minmax(180px,1fr));
+    gap:10px 16px;
+  }
+  .pitem{
+    border:1px solid var(--line);
+    border-radius:9px;
+    padding:10px 12px;
+  }
+  .pname{font-size:12px;color:var(--muted);margin-bottom:4px}
+  .pval{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+  details{margin-top:14px}
+  summary{cursor:pointer;color:#344054}
+  .formula{
+    font-family:Consolas, "Courier New", monospace;
+    background:#f7f9fc;
+    border:1px solid var(--line);
+    padding:12px;
+    border-radius:8px;
+    margin-top:10px;
+    white-space:pre-wrap;
+    line-height:1.5;
+  }
+  @media(max-width:900px){
+    .grid,.passport{grid-template-columns:repeat(2,minmax(160px,1fr))}
+  }
+  @media(max-width:560px){
+    .wrap{padding:12px}
+    .grid,.passport{grid-template-columns:1fr}
+  }
+
+.status.info{display:block;background:#eef4fa}
+.help{color:var(--muted);font-size:13px;font-weight:400}
+input:disabled{opacity:.55;background:#eef1f5}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style></head>
+<body><main class="wrap">
+<h1>Solenoid winding calculator · round wire</h1><p class="subtitle">Multilayer winding with axial pitch h. Design search for resistance R₀ and inductance L₀.</p>
+<section class="card"><h2>1. Inputs</h2>
+<div class="grid"><label>Winding inner diameter dᵢₙ, mm<input id="din" type="number" step="any" value="72"></label>
+<label>Available winding length b₀, mm<input id="b0" type="number" step="any" value="738"></label>
+<label>Enamel per side δ, mm<input id="delta" type="number" step="any" value="0.0555"></label>
+<label>Interlayer insulation ε, mm<input id="epsilon" type="number" step="any" value="0.125"></label>
+<label>Resistivity ρ, Ω·m<input id="rho" type="number" step="any" value="1.7241e-8"></label>
+<label>Maximum layer count kₘₐₓ<input id="kmax" type="number" step="any" value="5"></label>
+<label>Target resistance R₀, Ω<input id="R0" type="number" step="any" value="4.8"></label>
+<label>Target inductance L₀, mH<input id="L0" type="number" step="any" value="30"></label>
+
+<label>Winding mode<select id="mode">
+<option value="dense">Close-packed (h = q)</option>
+<option value="fixed">Fixed axial pitch h</option>
+</select></label>
+<label>Axial pitch h, mm<input id="h" type="number" step="any" value="1.827" disabled></label>
+</div><div class="actions">
+<button class="primary" id="calcBtn">Calculate</button>
+</div>
+<p class="note">h is the axial centre-to-centre distance of adjacent turns; q = d + 2δ is the coated diameter. Close-packed mode uses h = q for each candidate. Fixed-pitch mode excludes h &lt; q. dᵢₙ is the winding inner diameter (former outside diameter plus two liner thicknesses), not the former bore.</p><div id="status" class="status" role="status" aria-live="polite"></div></section>
+<section class="card"><h2>2. Design candidates <span id="bestBadge"></span></h2>
+<div class="table-wrap" tabindex="0"><table><caption>Candidates by layer count</caption><thead><tr><th scope="col">k</th><th scope="col">n, turns/layer</th><th scope="col">N, turns</th><th scope="col">d, mm</th><th scope="col">q, mm</th><th scope="col">h, mm</th><th scope="col">g, mm</th><th scope="col">A, mm²</th><th scope="col">dₒᵤₜ, mm</th><th scope="col">ℓ, mm</th><th scope="col">bₙ, mm</th><th scope="col">R, Ω</th><th scope="col">L, mH</th><th scope="col">|R−R₀|, Ω</th><th scope="col">|L−L₀|, mH</th></tr></thead><tbody id="resultsBody"></tbody></table></div>
+<p class="note">For each k the continuous equation R(r,k)=R₀ is solved within 0 &lt; d ≤ 100 mm. The turn count is then rounded down and R and L are recalculated. The green row is closest to L₀ among feasible results; rounding does not guarantee both targets will be met.</p></section>
+<section class="card"><h2>3. Nominal wire check</h2>
+<div class="grid"><label>Selected layer count k<select id="kSelected"></select></label>
+<label>Bare copper diameter d, mm<input id="dNominal" type="number" step="any" value="1.60"></label></div>
+<div class="actions"><button class="primary" id="passportBtn">Calculate nominal winding</button></div>
+<p class="note">Choose the layer count and enter the actual nominal size d. The same h, b₀ and insulation apply. The available length determines the turn count.</p>
+<div id="passportStatus" class="status" role="status" aria-live="polite"></div></section>
+<section class="card"><h2>4. Nominal wire results</h2>
+<div id="passport" class="passport"><div class="pitem"><div class="pname">k</div><div class="pval" id="p_k">—</div></div><div class="pitem"><div class="pname">n, turns/layer</div><div class="pval" id="p_n">—</div></div><div class="pitem"><div class="pname">N, turns</div><div class="pval" id="p_N">—</div></div><div class="pitem"><div class="pname">d, mm</div><div class="pval" id="p_d">—</div></div><div class="pitem"><div class="pname">q, mm</div><div class="pval" id="p_q">—</div></div><div class="pitem"><div class="pname">h, mm</div><div class="pval" id="p_h">—</div></div><div class="pitem"><div class="pname">g, mm</div><div class="pval" id="p_g">—</div></div><div class="pitem"><div class="pname">A, mm²</div><div class="pval" id="p_A">—</div></div><div class="pitem"><div class="pname">dₒᵤₜ, mm</div><div class="pval" id="p_dout">—</div></div><div class="pitem"><div class="pname">ℓ, mm</div><div class="pval" id="p_length">—</div></div><div class="pitem"><div class="pname">bₙ, mm</div><div class="pval" id="p_b">—</div></div><div class="pitem"><div class="pname">R, Ω</div><div class="pval" id="p_R">—</div></div><div class="pitem"><div class="pname">L, mH</div><div class="pval" id="p_L">—</div></div><div class="pitem"><div class="pname">|R−R₀|, Ω</div><div class="pval" id="p_dR">—</div></div><div class="pitem"><div class="pname">|L−L₀|, mH</div><div class="pval" id="p_dL">—</div></div></div>
+<p class="note">Calculated R and L do not replace measurement. Wheeler L is an air-core winding estimate: the magnetic housing, flanges, guide and plunger are not included. ℓ excludes leads and layer crossovers. For winding fit, use the batch’s maximum overall wire diameter and allow a separate manufacturing margin.</p>
+<details><summary>Equations</summary><div class="formula">d = 2r;   q = d + 2δ;   h ≥ q;   g = h − q
+bₙ = q + nh;   n = floor((b₀−q)/h)   [b₀ ≥ q + h]
+r_in = d_in/2;   r_out = r_in + kq + (k−1)ε
+rⱼ = r_in + (j−½)q + (j−1)ε,   j = 1…k
+A = πr²;   N = kn;   ℓ ≈ n Σⱼ √[(2πrⱼ)² + h²]
+R [Ω] = 1000 ρ ℓ/A   [ρ in Ω·m; ℓ in mm; A in mm²]
+a = (r_in+r_out)/2;   c = r_out−r_in
+L [mH] ≈ 3.1496×10⁻⁵ a²N²/(6a+9bₙ+10c)   [a, bₙ, c in mm]</div></details></section>
+</main><script>
+"use strict";
+const LOCALE = "en-GB";
+const T = {"stale": "Inputs changed. Click Calculate.", "empty": "Enter a number in every active field.", "positive": "dᵢₙ, b₀, ρ, R₀ and h (fixed-pitch mode) must be positive; L₀, δ and ε must be nonnegative.", "layers": "Enter a whole layer count from 1 to 100.", "pitchImpossible": "h is not greater than 2δ: no positive copper diameter can fit at this pitch.", "bImpossible": "b₀ is not greater than 2δ: even one turn cannot fit.", "noRoot": "No feasible solution of R(r,k)=R₀. Diameter is constrained by h, b₀ and the 100 mm search limit.", "someRoot": "No feasible solution for layer counts k = {k} at the selected pitch and length.", "allSolved": "Calculation complete. Closest to L₀: k = {k}.", "best": "best candidate: k = {k}", "failedRow": "No feasible diameter for the chosen pitch, length and R₀.", "nominal": "Enter a positive nominal copper diameter d.", "kNotAllowed": "Select a permitted layer count k.", "overlaps": "Pitch h = {h} mm is smaller than coated diameter q = {q} mm. Turns would overlap; increase h or reduce d.", "noTurn": "The available length cannot fit one complete helical turn, or the turn count is outside the numerical range.", "passportDone": "Results recalculated for the nominal wire."};
+const KEYS = ["k", "n", "N", "d", "q", "h", "g", "A", "dout", "length", "b", "R", "L", "dR", "dL"];
+const $ = id => document.getElementById(id);
+const tolerance = (...values) => 64 * Number.EPSILON * Math.max(1,...values.map(Math.abs));
+const subst = (text, args) => text.replace(/\{(\w+)\}/g, (_, key) => args[key]);
+const number = id => $(id).value.trim() === "" ? NaN : Number($(id).value);
+const formatted = (x,k=6) => Number.isFinite(x)
+  ? x.toLocaleString(LOCALE, {maximumFractionDigits:k}) : "—";
+
+function params() {
+  const p = Object.fromEntries(["din","b0","delta","epsilon","rho","kmax","R0","L0"].map(k=>[k,number(k)]));
+  p.fixed = $("mode").value === "fixed";
+  p.h = p.fixed ? number("h") : null;
+  return p;
+}
+function validate(p) {
+  const values = [p.din,p.b0,p.delta,p.epsilon,p.rho,p.kmax,p.R0,p.L0];
+  if (p.fixed) values.push(p.h);
+  if (!values.every(Number.isFinite)) return T.empty;
+  if (p.din <= 0 || p.b0 <= 0 || p.rho <= 0 || p.R0 <= 0 || p.L0 < 0 ||
+      p.delta < 0 || p.epsilon < 0 || (p.fixed && p.h <= 0)) return T.positive;
+  if (!Number.isInteger(p.kmax) || p.kmax < 1 || p.kmax > 100) return T.layers;
+  if (p.fixed && p.h <= 2*p.delta) return T.pitchImpossible;
+  if (p.b0 <= 2*p.delta) return T.bImpossible;
+  return "";
+}
+
+function axial(d,p) {
+  const q = d+2*p.delta;
+  const rawH = p.fixed ? p.h : q;
+  if (rawH < q - tolerance(rawH,q)) return {q,h:rawH,overlap:true};
+  if (q > p.b0 + tolerance(q,p.b0)) return {q,h:rawH,noTurn:true};
+  const h = Math.max(q,rawH);
+  const x = Math.max(0,(p.b0-q)/h);
+  const nc = x;
+  let n = Math.floor(x+tolerance(x));
+  if (!Number.isSafeInteger(n) || !Number.isFinite(nc)) return {q,h,noTurn:true};
+  while (q + n*h > p.b0+tolerance(q,p.b0) && n>0) n--;
+  if (n<1) return {q,h,noTurn:true};
+  return {q,h,n,nc,b:q+n*h,g:h-q};
+}
+
+function electrical(d,k,n,h,q,b,p) {
+  const rin = p.din/2;
+  const rout = rin+k*q+(k-1)*p.epsilon, A = Math.PI*d*d/4;
+  let turnsLength = 0;
+  for(let j=0;j<k;j++){
+    const rj=rin+(j+0.5)*q+j*p.epsilon;
+    turnsLength += Math.hypot(2*Math.PI*rj,h);
+  }
+  const length=n*turnsLength;
+  const R=1000*p.rho*length/A, N=k*n;
+  const a=(rout+rin)/2, c=rout-rin;
+  const L=3.1496e-5*a*a*N*N/(6*a+9*b+10*c);
+  return {A,dout:2*rout,length,R,L,N,dR:Math.abs(R-p.R0),dL:Math.abs(L-p.L0)};
+}
+
+function solveDiameter(k,p) {
+  const min=1e-8;
+  const max=Math.min(100,p.fixed?Math.min(p.h,p.b0-p.h)-2*p.delta:p.b0/2-2*p.delta);
+  if(!(max>=min)) return null;
+  const f=d=>{
+    const a=axial(d,p);
+    if(a.overlap||a.noTurn) return NaN;
+    return electrical(d,k,a.nc,a.h,a.q,p.b0,p).R-p.R0;
+  };
+  const errTol=1e-11*Math.max(p.R0,1e-6);
+  let a=min, fa=f(a);
+  for(let j=1;j<=256;j++){
+    const b=j===256 ? max : min*Math.pow(max/min,j/256);
+    const fb=f(b);
+    if(!Number.isFinite(fb)) continue;
+    if(Math.abs(fb)<=errTol) return b;
+    if(Number.isFinite(fa)){
+      if(Math.abs(fa)<=errTol) return a;
+      if(Math.sign(fa)!==Math.sign(fb)){
+        let lo=a,hi=b,flo=fa;
+        for(let i=0;i<100;i++){
+          const mid=(lo+hi)/2,fm=f(mid);
+          if(!Number.isFinite(fm)) return null;
+          if(Math.abs(fm)<=errTol||mid===lo||mid===hi) return mid;
+          if(Math.sign(flo)===Math.sign(fm)){lo=mid;flo=fm;}else hi=mid;
+        }
+        return (lo+hi)/2;
+      }
+    }
+    a=b;fa=fb;
+  }
+  return null;
+}
+
+function result(d,k,p) {
+  const a=axial(d,p);
+  if(a.overlap||a.noTurn) return a;
+  const e=electrical(d,k,a.n,a.h,a.q,a.b,p);
+  if(!Object.values(e).every(Number.isFinite)||!Number.isSafeInteger(e.N)) return {noTurn:true};
+  return {...a,...e,d,k};
+}
+function status(id,style,txt) {
+  const e=$(id);e.className=style?"status "+style:"status";e.textContent=txt;
+}
+function clearPassport() {
+  KEYS.forEach(k=>$("p_"+k).textContent="—");
+  status("passportStatus","","");
+}
+function syncMode() {$("h").disabled = $("mode").value !== "fixed";}
+function fillLayers(kmax) {
+  const sel=$("kSelected"), before=Number(sel.value);
+  sel.replaceChildren();
+  for(let k=1;k<=kmax;k++){
+    const e=document.createElement("option");e.value=k;e.textContent=k;sel.appendChild(e);
+  }
+  sel.value=String(before>=1&&before<=kmax?before:kmax);
+}
+function rowText(k,value) {
+  if(["n","N","k"].includes(k)) return formatted(value,0);
+  return formatted(value,k==="length"?2:k==="dout"||k==="b"?4:6);
+}
+function renderRow(body,k,row,best) {
+  const tr=document.createElement("tr");body.appendChild(tr);
+  if(!row){
+    tr.className="no-solution";tr.insertCell().textContent=k;
+    const td=tr.insertCell();td.colSpan=KEYS.length-1;td.textContent=T.failedRow;
+    return;
+  }
+  if(best===row) tr.className="best";
+  for(const key of KEYS) tr.insertCell().textContent=rowText(key,row[key]);
+}
+function calculate() {
+  const p=params(), err=validate(p);
+  const body=$("resultsBody"), badge=$("bestBadge");body.replaceChildren();
+  badge.className="";badge.textContent="";clearPassport();
+  if(err){status("status","bad",err);return;}
+  fillLayers(p.kmax);
+  const results=[];
+  for(let k=1;k<=p.kmax;k++){
+    const d=solveDiameter(k,p), row=d===null?null:result(d,k,p);
+    results.push(row&&!("noTurn" in row)&&!("overlap" in row)?row:null);
+  }
+  const good=results.filter(Boolean);
+  const best=good.sort((a,b)=>a.dL-b.dL||a.dR-b.dR||a.k-b.k)[0];
+  results.forEach((v,i)=>renderRow(body,i+1,v,best));
+  if(!best){status("status","bad",T.noRoot);return;}
+  badge.className="badge";badge.textContent=subst(T.best,{k:best.k});
+  $("kSelected").value=String(best.k);
+  const failed=results.flatMap((v,i)=>v?[]:[i+1]);
+  status("status",failed.length?"warn":"ok",
+    failed.length?subst(T.someRoot,{k:failed.join(", ")}):subst(T.allSolved,{k:best.k}));
+}
+function passport() {
+  const p=params(), err=validate(p);
+  clearPassport();
+  if(err){status("passportStatus","bad",err);return;}
+  const d=number("dNominal"), k=number("kSelected");
+  if(!(Number.isFinite(d)&&d>0)){status("passportStatus","bad",T.nominal);return;}
+  if(!(Number.isInteger(k)&&k>=1&&k<=p.kmax)){status("passportStatus","bad",T.kNotAllowed);return;}
+  const r=result(d,k,p);
+  if(r.overlap){
+    status("passportStatus","bad",subst(T.overlaps,{h:formatted(r.h,8),q:formatted(r.q,8)}));return;
+  }
+  if(r.noTurn){status("passportStatus","bad",T.noTurn);return;}
+  KEYS.forEach(key=>$("p_"+key).textContent=rowText(key,r[key]));
+  status("passportStatus","ok",T.passportDone);
+}
+function invalidate() {
+  $("resultsBody").replaceChildren();$("bestBadge").className="";
+  $("bestBadge").textContent="";clearPassport();status("status","info",T.stale);
+  const k=number("kmax");
+  if(Number.isInteger(k)&&k>=1&&k<=100&&$("kSelected").options.length!==k) fillLayers(k);
+}
+$("mode").addEventListener("change",()=>{syncMode();invalidate();});
+for(const k of ["din","b0","delta","epsilon","rho","kmax","R0","L0","h"]) $(k).addEventListener("input",invalidate);
+$("kSelected").addEventListener("change",clearPassport);
+$("dNominal").addEventListener("input",clearPassport);
+$("calcBtn").addEventListener("click",calculate);
+$("passportBtn").addEventListener("click",passport);
+syncMode();calculate();passport();
+
+</script></body></html>

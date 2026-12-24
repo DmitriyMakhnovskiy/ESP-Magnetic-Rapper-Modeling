@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Rectangular-wire solenoid calculator</title>
+<style>
+  :root { font-family: Arial, Helvetica, sans-serif; color:#111; background:#f6f7f9; }
+  body { margin:0; padding:24px; }
+  .wrap { max-width:1240px; margin:0 auto; }
+  h1 { font-size:24px; margin:0 0 8px; }
+  h2 { font-size:18px; margin:24px 0 10px; }
+  p { line-height:1.45; }
+  .card { background:white; border:1px solid #ddd; border-radius:10px; padding:18px; margin:14px 0; box-shadow:0 1px 3px rgba(0,0,0,.05); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px 16px; }
+  label { display:block; font-size:13px; }
+  label input,label select { display:block; width:100%; margin-top:4px; box-sizing:border-box; }
+  input,select { font:inherit; padding:8px 9px; border:1px solid #bbb; border-radius:6px; background:#fff; }
+  button { font:inherit; padding:9px 14px; border:1px solid #777; border-radius:7px; background:#fff; cursor:pointer; }
+  button:hover { background:#f0f0f0; }
+  .primary { font-weight:700; }
+  .small { font-size:12px; color:#555; }
+  .status { padding:10px 12px; background:#f4f4f4; border-radius:7px; white-space:pre-wrap; }
+  table { border-collapse:collapse; width:100%; font-size:12px; }
+  th,td { border:1px solid #ddd; padding:6px 7px; text-align:right; }
+  th:first-child,td:first-child { text-align:center; }
+  th { background:#f3f3f3; position:sticky; top:0; }
+  tr:hover { background:#fafafa; }
+  .scroll { max-height:430px; overflow:auto; border:1px solid #ddd; }
+  canvas { width:100%; height:360px; border:1px solid #ddd; background:white; }
+  .result-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:8px 14px; }
+  .result-item { padding:8px 10px; background:#f6f7f9; border-radius:6px; }
+  .result-item b { display:block; font-size:12px; color:#555; margin-bottom:3px; }
+  .warn { color:#9a4a00; }
+  details { margin-top:14px; }
+  summary { cursor:pointer; color:#344054; }
+  .formula {
+    font-family:Consolas, "Courier New", monospace;
+    background:#f7f9fc;
+    border:1px solid #ddd;
+    padding:12px;
+    border-radius:8px;
+    margin-top:10px;
+    white-space:pre-wrap;
+    line-height:1.5;
+  }
+
+  #nominalTbl tbody tr:hover { background:#eef3f8; }
+  #nominalTbl tbody tr.selected-row { outline:2px solid #444; background:#e9edf2; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Rectangular-wire solenoid calculator</h1>
+  <p class="small">Bare width w is axial; thickness t is radial. δ is the insulation thickness per side, so the coated axial width is q = w + 2δ. The Wheeler estimate excludes the guide, magnetic housing and plunger.</p>
+
+  <div class="card">
+    <h2>1. Input parameters</h2>
+    <div class="grid">
+      <label>d<sub>in</sub>, mm — winding inner diameter<input id="din" type="number" step="any" value="72"></label>
+      <label>Available winding length b₀, mm<input id="b0" type="number" step="any" value="738"></label>
+      <label>Wire insulation per side δ, mm<input id="delta" type="number" step="any" value="0.0725"></label>
+      <label>Axial pitch h, mm (blank: close-wound)<input id="pitch" type="number" step="any" min="0" placeholder="h = w + 2δ"></label>
+      <label>Interlayer insulation ε, mm<input id="epsilon" type="number" step="any" value="0.125"></label>
+      <label>Bare copper corner radius τ, mm<input id="tau" type="number" step="any" value="0.20"></label>
+      <label>A<sub>min</sub>, mm²<input id="Amin" type="number" step="any" value="1.0"></label>
+      <label>A<sub>max</sub>, mm²<input id="Amax" type="number" step="any" value="4.0"></label>
+      <label>Resistivity ρ, Ω·m<input id="rho" type="number" step="any" value="1.724e-8"></label>
+      <label>Maximum number of layers kₘₐₓ<input id="kmax" type="number" step="1" min="1" value="20"></label>
+      <label>Target resistance R₀, Ω<input id="R0" type="number" step="any" value="4.8"></label>
+      <label>Target inductance L₀, mH<input id="L0" type="number" step="any" value="30"></label>
+    </div>
+    <p><button class="primary" id="runBtn">Calculate 200 values of A</button></p>
+    <div id="status" class="status">Ready.</div>
+  </div>
+
+  <div class="card">
+    <h2>2. Search for the optimum area A</h2>
+    <canvas id="plot" width="1100" height="360"></canvas>
+    <p class="small">The thin line shows calculated points after rounding n down to an integer. The thick line shows a five-point moving average. Its minimum is the suggested design.</p>
+  </div>
+
+  <div class="card">
+    <h2>3. Calculated candidates</h2>
+    <div class="scroll"><table id="tbl"><thead><tr>
+      <th>#</th><th>A, mm²</th><th>k</th><th>d, mm</th><th>w, mm</th><th>t, mm</th><th>h, mm</th><th>g, mm</th><th>n</th><th>N</th><th>b, mm</th><th>R, Ω</th><th>L, mH</th><th>|ΔR|, Ω</th><th>|ΔL|, mH</th>
+    </tr></thead><tbody></tbody></table></div>
+  </div>
+
+  <div class="card">
+    <h2>4. Nominal wire sizes</h2>
+    <p class="small">
+      The R20/R40 series are built in. A preferred size has both dimensions in R20;
+      an intermediate size has one dimension in R20 and the other in R40. R40 × R40 combinations are excluded.
+      The ratio is limited to 1.4 ≤ w/t ≤ 8. Click a row to copy that size to the final calculation.
+    </p>
+    <div id="nominalStatus" class="status">Run the general search first.</div>
+    <div class="scroll"><table id="nominalTbl"><thead><tr>
+      <th>#</th><th>Type</th><th>w, mm</th><th>t, mm</th><th>τIEC, mm</th>
+      <th>A, mm²</th><th>|ΔA|, %</th><th>h, mm</th><th>g, mm</th><th>n</th><th>N</th>
+      <th>R, Ω</th><th>L, mH</th><th>2rₒᵤₜ, mm</th>
+    </tr></thead><tbody></tbody></table></div>
+    <p class="small">
+      Note: τIEC is shown for reference. To remain consistent with Aopt, candidate calculations use
+      the current input τ. If a different corner radius is known for the actual wire,
+      enter it in the τ field and rerun the search. The list does not establish supplier availability.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>5. Coil data sheet</h2>
+    <p class="small">The search determines an optimum area Aopt and a recommended layer count kopt. You can then change k and choose a nominal width w and thickness t. The calculator directly computes integer n and N, the occupied winding length b, R, L and the outer diameter 2rₒᵤₜ. It does not solve the nonlinear equation again. The direct calculation also works without a search result.</p>
+    <div class="grid">
+      <label>Aopt, mm² — from the general search<input id="finalAopt" type="number" step="any" readonly></label>
+      <label>Selected layer count k<select id="kSelected"><option value="5">5</option></select></label>
+      <label>Nominal bare copper width w, mm<input id="finalW" type="number" step="any" value="2"></label>
+      <label>Nominal bare copper thickness t, mm<input id="finalT" type="number" step="any" value="1"></label>
+    </div>
+    <p><button id="finalBtn">Recalculate selected dimensions</button></p>
+    <div id="finalResult" class="status">Run the general search first.</div>
+
+    <details>
+      <summary>Formulas</summary>
+      <div class="formula">r_in = d_in / 2
+ρ_mm = 1000 ρ
+
+A = wt − τ²(4 − π)
+d = w − t
+
+t = [√(d² + 4(A + τ²(4 − π))) − d] / 2
+w = t + d
+
+q = w + 2δ; h = q for close winding
+For a specified pitch, require h ≥ q; the clear gap is g = h − q.
+n* = (b₀ − q) / h; n = floor(n*), at least one full turn
+b = q + nh (axial envelope of n complete turns)
+The continuous search R = R₀ uses n*; the tables use integer n.
+Search over 0 ≤ d ≤ b₀/5, further restricted by insulation and geometry.
+
+r_out = r_in + (t + 2δ)k + ε(k − 1)
+r_i = r_in + (t + 2δ)(i − ½) + (i − 1)ε, i = 1…k
+N = nk
+l ≈ n Σ √[(2πr_i)² + h²] (excluding leads and layer crossovers)
+R = ρ_mm l / A
+
+a = (r_in + r_out)/2
+c = r_out − r_in
+L = 3.1496×10⁻⁵ a²N² / (6a + 9b + 10c)   [mH]
+The Wheeler estimate excludes the guide, housing and plunger.
+For the data sheet, A is calculated from the entered w, t and τ.</div>
+    </details>
+  </div>
+</div>
+
+<script>
+
+
+
+
+
+'use strict';
+
+const WHEELER_MM_TO_MH = 3.1496e-5;
+const N_A_POINTS = 200;
+
+// IEC 60317-0-2:2020.
+// Preferred rectangular conductor sizes: width and thickness are both R20.
+// Intermediate sizes: one dimension is R20 and the other is R40;
+// R40 × R40 combinations are not used.
+// General dimensional limits of IEC 60317-0-2: width 2.00...31.50 mm,
+// thickness 0.80...10.00 mm, width/thickness = 1.4...8.
+const IEC_R20_WIDTH = [
+  2.00,2.24,2.50,2.80,3.15,3.55,4.00,4.50,5.00,5.60,6.30,7.10,
+  8.00,9.00,10.0,11.2,12.5,14.0,16.0,18.0,20.0,22.4,25.0,28.0,31.5
+];
+
+const IEC_R20_THICKNESS = [
+  0.80,0.90,1.00,1.12,1.25,1.40,1.60,1.80,2.00,2.24,2.50,2.80,
+  3.15,3.55,4.00,4.50,5.00,5.60,6.30,7.10,8.00,9.00,10.0
+];
+
+const IEC_R40_WIDTH = [
+  2.00,2.12,2.24,2.36,2.50,2.65,2.80,3.00,3.15,3.35,3.55,3.75,
+  4.00,4.25,4.50,4.75,5.00,5.30,5.60,6.00,6.30,6.70,7.10,7.50,
+  8.00,8.50,9.00,9.50,10.0,10.6,11.2,11.8,12.5,13.2,14.0,15.0,
+  16.0,17.0,18.0,19.0,20.0,21.2,22.4,23.6,25.0,26.5,28.0,30.0,31.5
+];
+
+const IEC_R40_THICKNESS = [
+  0.80,0.85,0.90,0.95,1.00,1.06,1.12,1.18,1.25,1.32,1.40,1.50,
+  1.60,1.70,1.80,1.90,2.00,2.12,2.24,2.36,2.50,2.65,2.80,3.00,
+  3.15,3.35,3.55,3.75,4.00,4.25,4.50,4.75,5.00,5.30,5.60,6.00,
+  6.30,6.70,7.10,7.50,8.00,8.50,9.00,9.50,10.0
+];
+
+function approxIn(x, arr, tol=1e-9) {
+  return arr.some(v => Math.abs(v-x) < tol);
+}
+
+// IEC 60317-0-2, Table 3: nominal corner radius as a function of bare thickness.
+// This is shown for reference in the nominal-size table. The calculation itself
+// continues to use the user-entered tau, so Aopt remains consistent with the search.
+function iecCornerRadius(t) {
+  if (t <= 1.00 + 1e-12) return 0.5*t;
+  if (t <= 1.60 + 1e-12) return 0.50;
+  if (t <= 2.24 + 1e-12) return 0.65;
+  if (t <= 3.55 + 1e-12) return 0.80;
+  if (t <= 5.60 + 1e-12) return 1.00;
+  if (t <= 10.0 + 1e-12) return 1.25;
+  return NaN;
+}
+
+function buildIecNominalPairs() {
+  const pairs=[];
+  for (const w of IEC_R40_WIDTH) {
+    for (const t of IEC_R40_THICKNESS) {
+      if (w < 2.00-1e-12 || w > 31.50+1e-12) continue;
+      if (t < 0.80-1e-12 || t > 10.00+1e-12) continue;
+      const ratio=w/t;
+      if (ratio < 1.4-1e-12 || ratio > 8.0+1e-12) continue;
+
+      const w20=approxIn(w,IEC_R20_WIDTH);
+      const t20=approxIn(t,IEC_R20_THICKNESS);
+
+      // IEC: preferred = R20 x R20.
+      // Intermediate = R20 x (R40\R20) or (R40\R20) x R20.
+      if (!(w20 || t20)) continue;
+
+      const type=(w20 && t20) ? 'R20 × R20, preferred' : 'R20 × R40, intermediate';
+      pairs.push({w,t,ratio,type,tauIEC:iecCornerRadius(t)});
+    }
+  }
+  return pairs;
+}
+
+const IEC_NOMINAL_PAIRS = buildIecNominalPairs();
+
+
+function val(id) { return Number(document.getElementById(id).value); }
+
+function getParams() {
+  const pitchInput=document.getElementById('pitch');
+  if (pitchInput.validity?.badInput) throw new Error('Enter a numeric pitch h.');
+  const p = {
+    din: val('din'), b0: val('b0'), delta: val('delta'), epsilon: val('epsilon'),
+    tau: val('tau'), Amin: val('Amin'), Amax: val('Amax'), rho: val('rho'),
+    kmax: val('kmax'), R0: val('R0'), L0: val('L0'),
+    hSet: pitchInput.value.trim()==='' ? null : val('pitch')
+  };
+  p.rin = p.din / 2;
+  p.rhoMM = p.rho * 1000; // Ω·m -> Ω·mm
+  return p;
+}
+
+function validateParams(p) {
+  const nums = [p.din,p.b0,p.delta,p.epsilon,p.tau,p.Amin,p.Amax,p.rho,p.R0,p.L0];
+  if (nums.some(x => !Number.isFinite(x))) throw new Error('All inputs must be numbers.');
+  if (p.din <= 0 || p.b0 <= 0 || p.Amin <= 0 || p.Amax <= p.Amin || p.rho <= 0 || p.R0 <= 0 || p.L0 <= 0) throw new Error('Check the positive inputs and parameter ranges.');
+  if (p.delta < 0 || p.epsilon < 0 || p.tau < 0) throw new Error('Insulation thicknesses and the corner radius must be nonnegative.');
+  if (!Number.isInteger(p.kmax) || p.kmax<1 || p.kmax>100) throw new Error('kmax must be an integer from 1 to 100.');
+  if (p.hSet!==null && (!Number.isFinite(p.hSet) || p.hSet<=0)) throw new Error('Enter a positive pitch h or leave it blank.');
+}
+
+function wireDimensions(A, d, tau) {
+  const q = A + tau*tau*(4-Math.PI);
+  const disc = d*d + 4*q;
+  if (disc < 0) return null;
+  const t = (Math.sqrt(disc) - d) / 2;
+  const w = t + d;
+  if (!(t > 0) || !(w >= t)) return null;
+
+  if (tau > t/2 + 1e-12) return null;
+  return {w,t};
+}
+
+function epsLen(...a) { return 64*Number.EPSILON*Math.max(1,...a.map(Math.abs)); }
+
+function pitchGeometry(w,p) {
+  const q=w+2*p.delta;
+  const h0=p.hSet===null ? q : p.hSet;
+  const tol=epsLen(q,h0,p.b0);
+  if (!(q>0) || h0<q-tol) return null;
+  const h=Math.max(q,h0);
+  const nCont=(p.b0-q)/h;
+  const n=Math.floor(nCont+epsLen(nCont));
+  if (n<1 || !Number.isSafeInteger(n)) return null;
+  const b=q+n*h;
+  if (b>p.b0+tol) return null;
+  return {q,h,g:h-q,n,nCont,b};
+}
+
+function directWTK(w,t,k,A,p,continuous=false) {
+  const turn=pitchGeometry(w,p);
+  if (!turn) return null;
+  const n=continuous ? Math.max(1,turn.nCont) : turn.n;
+  const b=continuous ? p.b0 : turn.b;
+  const stepR=t+2*p.delta;
+  const c=stepR*k+p.epsilon*(k-1);
+  const rout=p.rin+c;
+  const a=(p.rin+rout)/2;
+  const N=n*k;
+  let length=0;
+  for(let i=0;i<k;i++) length+=Math.hypot(2*Math.PI*(p.rin+(i+0.5)*stepR+i*p.epsilon),turn.h);
+  const R=p.rhoMM*n*length/A;
+  const L=WHEELER_MM_TO_MH*a*a*N*N/(6*a+9*b+10*c);
+  if (![R,L].every(Number.isFinite)) return null;
+  return {...turn,n,N,b,rout,R,L,dout:2*rout,
+    dR:Math.abs(R-p.R0),dL:Math.abs(L-p.L0),
+    relR:Math.abs(R-p.R0)/p.R0,relL:Math.abs(L-p.L0)/p.L0};
+}
+
+function resistanceAdK(A,d,k,p) {
+  const dim=wireDimensions(A,d,p.tau);
+  return dim ? (directWTK(dim.w,dim.t,k,A,p,true)?.R ?? NaN) : NaN;
+}
+
+function correctedCandidate(A,d,k,p) {
+  const dim=wireDimensions(A,d,p.tau);
+  if (!dim) return null;
+  const candidate=directWTK(dim.w,dim.t,k,A,p);
+  return candidate ? {...candidate,A,d,k,...dim} : null;
+}
+
+function bisectRoot(A,k,p,lo,hi,maxIter=80,tol=1e-10) {
+  let flo = resistanceAdK(A,lo,k,p) - p.R0;
+  let fhi = resistanceAdK(A,hi,k,p) - p.R0;
+  if (!Number.isFinite(flo) || !Number.isFinite(fhi) || flo*fhi > 0) return null;
+  if (Math.abs(flo) < tol) return lo;
+  if (Math.abs(fhi) < tol) return hi;
+  for (let i=0;i<maxIter;i++) {
+    const mid=(lo+hi)/2;
+    const fm=resistanceAdK(A,mid,k,p)-p.R0;
+    if (!Number.isFinite(fm)) return null;
+    if (Math.abs(fm)<tol || (hi-lo)<1e-9) return mid;
+    if (flo*fm <= 0) { hi=mid; fhi=fm; }
+    else { lo=mid; flo=fm; }
+  }
+  return (lo+hi)/2;
+}
+
+function rootsForAK(A,k,p) {
+  const S=A+p.tau*p.tau*(4-Math.PI);
+  const maxQ=p.hSet===null ? p.b0/2 : Math.min(p.hSet,p.b0-p.hSet);
+  const maxW=maxQ-2*p.delta;
+  if (maxW<=0 || maxW+epsLen(maxW)<Math.sqrt(S)) return [];
+  const dMin=0;
+  const dMax=Math.max(0,Math.min(p.b0/5,maxW-S/maxW,
+     p.tau>0 ? S/(2*p.tau)-2*p.tau : Infinity));
+  if (!wireDimensions(A,dMin,p.tau)) return [];
+  const scanN=500;
+  const roots=[];
+  let prevX=null, prevF=null;
+  for (let s=0;s<=scanN;s++) {
+    const x=dMin+(dMax-dMin)*s/scanN;
+    const R=resistanceAdK(A,x,k,p);
+    const f=Number.isFinite(R) ? R-p.R0 : NaN;
+    if (Number.isFinite(f)) {
+      if (Math.abs(f)<1e-9) roots.push(x);
+      if (prevF !== null && f*prevF < 0) {
+        const r=bisectRoot(A,k,p,prevX,x);
+        if (r !== null) roots.push(r);
+      }
+      prevX=x; prevF=f;
+    } else {
+      prevX=null; prevF=null;
+    }
+  }
+  roots.sort((a,b)=>a-b);
+  return roots.filter((r,i,arr)=>i===0 || Math.abs(r-arr[i-1])>1e-6);
+}
+
+function linspace(a,b,n) {
+  return Array.from({length:n},(_,i)=>a+(b-a)*i/(n-1));
+}
+
+function movingAverage(data, halfWindow=2) {
+  return data.map((x,i)=>{
+    if (x===null) return null;
+    let sum=0,c=0;
+    for (let j=Math.max(0,i-halfWindow);j<=Math.min(data.length-1,i+halfWindow);j++) {
+      if (data[j]!==null && Number.isFinite(data[j])) { sum+=data[j]; c++; }
+    }
+    return c ? sum/c : null;
+  });
+}
+
+
+let lastRun=null;
+let lastNominalCandidates=[];
+
+function fillFinalKSelect(kmax, selectedK) {
+  const sel=document.getElementById('kSelected');
+  const old=Number(sel.value);
+  sel.innerHTML='';
+  for (let k=1;k<=kmax;k++) {
+    const opt=document.createElement('option');
+    opt.value=String(k);
+    opt.textContent=String(k);
+    sel.appendChild(opt);
+  }
+  const wanted=(Number.isInteger(selectedK) && selectedK>=1 && selectedK<=kmax)
+    ? selectedK
+    : (old>=1 && old<=kmax ? old : 1);
+  sel.value=String(wanted);
+}
+
+function evaluateNominalPair(pair, Aopt, k, p) {
+  const {w,t}=pair;
+  if (p.tau > t/2 + 1e-12) return null;
+
+  const A=w*t - p.tau*p.tau*(4-Math.PI);
+  if (!(A>0)) return null;
+
+  const g=directWTK(w,t,k,A,p);
+  if (!g) return null;
+  return {...pair,...g,A,d:w-t,k,dA:A-Aopt,relA:Math.abs(A-Aopt)/Aopt};
+}
+
+function renderNominalCandidates(run, count=12) {
+  const box=document.getElementById('nominalStatus');
+  const tb=document.querySelector('#nominalTbl tbody');
+  if (!box || !tb) return;
+
+  tb.innerHTML='';
+  lastNominalCandidates=[];
+
+  if (!run || !run.smoothMin) {
+    box.textContent='Run the general search first.';
+    return;
+  }
+
+  const Aopt=run.smoothMin.c.A;
+  const k=run.smoothMin.c.k;
+  const p=run.p;
+
+  const candidates=IEC_NOMINAL_PAIRS
+    .map(pair=>evaluateNominalPair(pair,Aopt,k,p))
+    .filter(Boolean)
+    .sort((a,b)=>
+      a.relA-b.relA ||
+      a.relL-b.relL ||
+      a.relR-b.relR ||
+      (a.type.startsWith('R20 × R20') ? -1 : 1)
+    )
+    .slice(0,count);
+
+  lastNominalCandidates=candidates;
+
+  box.textContent =
+    !candidates.length ? 'No built-in size fits. Check h and the coated axial width, or enter dimensions manually.' :
+    `Showing ${candidates.length} IEC sizes nearest to Aopt=${fmt(Aopt,6)} mm² at fixed k=${k}. `+
+    `Area A and final R and L use the entered τ=${fmt(p.tau,4)} mm. `+
+    `τIEC from IEC 60317-0-2 is shown for reference.`;
+
+  candidates.forEach((c,idx)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td>${idx+1}</td>
+      <td>${c.type}</td>
+      <td>${fmt(c.w,2)}</td>
+      <td>${fmt(c.t,2)}</td>
+      <td>${fmt(c.tauIEC,3)}</td>
+      <td>${fmt(c.A,6)}</td>
+      <td>${fmt(100*c.relA,3)}</td>
+      <td>${fmt(c.h,5)}</td><td>${fmt(c.g,5)}</td>
+      <td>${c.n}</td>
+      <td>${c.N}</td>
+      <td>${fmt(c.R,5)}</td>
+      <td>${fmt(c.L,5)}</td>
+      <td>${fmt(c.dout,4)}</td>`;
+    tr.title='Click to use this nominal w × t in the final calculation.';
+    tr.style.cursor='pointer';
+    tr.addEventListener('click',()=>{
+      document.getElementById('finalW').value=c.w.toFixed(2);
+      document.getElementById('finalT').value=c.t.toFixed(2);
+      finalCalculation();
+      document.querySelectorAll('#nominalTbl tbody tr').forEach(x=>x.classList.remove('selected-row'));
+      tr.classList.add('selected-row');
+    });
+    tb.appendChild(tr);
+  });
+
+  if (candidates.length) {
+    document.getElementById('finalW').value=candidates[0].w.toFixed(2);
+    document.getElementById('finalT').value=candidates[0].t.toFixed(2);
+  }
+}
+
+function runSearch() {
+  const p=getParams(); validateParams(p);
+  const As=linspace(p.Amin,p.Amax,N_A_POINTS);
+  const bestByA=[];
+  let rootCount=0;
+
+  for (let i=0;i<As.length;i++) {
+    const A=As[i];
+    const candidates=[];
+    for (let k=1;k<=p.kmax;k++) {
+      const roots=rootsForAK(A,k,p);
+      rootCount += roots.length;
+      for (const d of roots) {
+        const c=correctedCandidate(A,d,k,p);
+        if (c) candidates.push(c);
+      }
+    }
+    if (candidates.length) {
+      candidates.sort((x,y)=>x.dL-y.dL || x.dR-y.dR);
+      bestByA.push(candidates[0]);
+    } else {
+      bestByA.push(null);
+    }
+  }
+
+  const dL=bestByA.map(x=>x?x.dL:null);
+  const smooth=movingAverage(dL,2);
+  let rawMin=null, smoothMin=null;
+  for (let i=0;i<bestByA.length;i++) {
+    const c=bestByA[i];
+    if (c && (!rawMin || c.dL<rawMin.c.dL)) rawMin={i,c};
+    if (c && smooth[i]!==null && (!smoothMin || smooth[i]<smoothMin.s)) smoothMin={i,c,s:smooth[i]};
+  }
+
+  lastRun={p,As,bestByA,dL,smooth,rawMin,smoothMin};
+  renderTable(lastRun);
+  drawPlot(lastRun);
+
+  if (smoothMin) {
+
+
+    document.getElementById('finalW').value=smoothMin.c.w.toFixed(8);
+    document.getElementById('finalT').value=smoothMin.c.t.toFixed(8);
+    fillFinalKSelect(p.kmax, smoothMin.c.k);
+    document.getElementById('finalAopt').value=smoothMin.c.A.toFixed(8);
+  }
+
+  if (!smoothMin) {
+    fillFinalKSelect(p.kmax, Math.min(5,p.kmax));
+    document.getElementById('finalAopt').value='';
+  }
+  renderNominalCandidates(lastRun);
+  finalCalculation();
+
+  const status=[];
+  status.push(`Search complete. Checked ${N_A_POINTS} values of A and k=1…${p.kmax}. Continuous roots of R(A,d,k)=R0: ${rootCount}.`);
+  status.push(p.hSet===null ? 'Mode: close winding (h = q).' :
+    `Specified pitch: h=${p.hSet} mm. Candidates with q > h or no room for one full turn are excluded.`);
+  if (!rawMin) status.push('No feasible roots of R = R₀ in the search range. Check pitch, area and layer count, or enter a known wire below.');
+  if (rawMin) status.push(`Minimum over calculated points: A=${fmt(rawMin.c.A,6)} mm², k=${rawMin.c.k}, L=${fmt(rawMin.c.L,5)} mH, R=${fmt(rawMin.c.R,5)} Ω, |ΔL|=${fmt(rawMin.c.dL,6)} mH.`);
+  if (smoothMin) status.push(`Minimum of the smoothed ΔL(A): Aopt=${fmt(smoothMin.c.A,6)} mm², kopt=${smoothMin.c.k}, w*=${fmt(smoothMin.c.w,6)} mm, t*=${fmt(smoothMin.c.t,6)} mm; smoothed ΔL=${fmt(smoothMin.s,6)} mH. The nominal-size selection uses this Aopt and kopt.`);
+  document.getElementById('status').textContent=status.join('\n');
+}
+
+function fmt(x,n=4) { return Number.isFinite(x) ? x.toFixed(n) : '—'; }
+
+function renderTable(run) {
+  const tb=document.querySelector('#tbl tbody'); tb.innerHTML='';
+  run.bestByA.forEach((c,i)=>{
+    if (!c) return;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${i+1}</td><td>${fmt(c.A,6)}</td><td>${c.k}</td><td>${fmt(c.d,6)}</td><td>${fmt(c.w,6)}</td><td>${fmt(c.t,6)}</td><td>${fmt(c.h,5)}</td><td>${fmt(c.g,5)}</td><td>${c.n}</td><td>${c.N}</td><td>${fmt(c.b,4)}</td><td>${fmt(c.R,6)}</td><td>${fmt(c.L,6)}</td><td>${fmt(c.dR,6)}</td><td>${fmt(c.dL,6)}</td>`;
+    tr.title='Reference row. Aopt and kopt are selected at the minimum of the smoothed ΔL(A).';
+    tb.appendChild(tr);
+  });
+}
+
+function drawPlot(run) {
+  const cv=document.getElementById('plot'), ctx=cv.getContext('2d');
+  const W=cv.width,H=cv.height, m={l:70,r:20,t:20,b:50};
+  ctx.clearRect(0,0,W,H); ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+  const points=[];
+  run.As.forEach((A,i)=>{ if (run.dL[i]!==null) points.push({A,y:run.dL[i]}); });
+  if (!points.length) { ctx.fillStyle='#333'; ctx.fillText('No feasible points',30,40); return; }
+  const xmin=run.p.Amin,xmax=run.p.Amax;
+  let ymax=Math.max(...points.map(p=>p.y),1e-9); ymax*=1.08;
+  const X=x=>m.l+(x-xmin)/(xmax-xmin)*(W-m.l-m.r);
+  const Y=y=>H-m.b-y/ymax*(H-m.t-m.b);
+  ctx.strokeStyle='#bbb'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(m.l,m.t);ctx.lineTo(m.l,H-m.b);ctx.lineTo(W-m.r,H-m.b);ctx.stroke();
+  ctx.fillStyle='#222'; ctx.font='12px Arial';
+  for(let q=0;q<=5;q++){
+    const y=ymax*q/5, py=Y(y); ctx.strokeStyle='#eee'; ctx.beginPath();ctx.moveTo(m.l,py);ctx.lineTo(W-m.r,py);ctx.stroke();ctx.fillStyle='#333';ctx.fillText(y.toFixed(2),8,py+4);
+  }
+  for(let q=0;q<=5;q++){
+    const x=xmin+(xmax-xmin)*q/5, px=X(x); ctx.fillStyle='#333';ctx.fillText(x.toFixed(2),px-12,H-20);
+  }
+  ctx.fillText('A, mm²',W/2,H-4); ctx.save();ctx.translate(14,H/2);ctx.rotate(-Math.PI/2);ctx.fillText('|ΔL|, mH',0,0);ctx.restore();
+  // raw
+  ctx.strokeStyle='#777';ctx.lineWidth=1;ctx.beginPath();let open=false;
+  run.As.forEach((A,i)=>{ const y=run.dL[i]; if(y===null){open=false;return;} const px=X(A),py=Y(y); if(!open){ctx.moveTo(px,py);open=true;} else ctx.lineTo(px,py); }); ctx.stroke();
+  // smoothed
+  ctx.strokeStyle='#111';ctx.lineWidth=2.5;ctx.beginPath();open=false;
+  run.As.forEach((A,i)=>{ const y=run.smooth[i]; if(y===null){open=false;return;} const px=X(A),py=Y(y); if(!open){ctx.moveTo(px,py);open=true;} else ctx.lineTo(px,py); }); ctx.stroke();
+  if (run.rawMin) { const c=run.rawMin.c; ctx.fillStyle='#000';ctx.beginPath();ctx.arc(X(c.A),Y(c.dL),4,0,2*Math.PI);ctx.fill(); }
+}
+
+function finalCalculation() {
+  const p=getParams(); validateParams(p);
+  const out=document.getElementById('finalResult');
+
+  const optimum=JSON.stringify(lastRun?.p)===JSON.stringify(p) ? lastRun?.smoothMin?.c : null;
+  const Aopt=optimum?.A ?? NaN;
+  document.getElementById('finalAopt').value=Number.isFinite(Aopt) ? Aopt.toFixed(8) : '';
+  const k=Math.trunc(Number(document.getElementById('kSelected').value));
+  if (!(k>=1 && k<=p.kmax)) {
+    out.textContent='Choose a valid layer count k.';
+    return;
+  }
+
+  const w=Number(document.getElementById('finalW').value);
+  const t=Number(document.getElementById('finalT').value);
+
+  if (!(w>0) || !(t>0) || !(w>=t)) {
+    out.textContent='Enter nominal dimensions satisfying w ≥ t > 0.';
+    return;
+  }
+  if (p.tau > t/2 + 1e-12) {
+    out.textContent='The specified thickness and corner radius are incompatible: require τ ≤ t/2.';
+    return;
+  }
+
+  const A=w*t - p.tau*p.tau*(4-Math.PI);
+  if (!(A>0)) {
+    out.textContent='The selected nominal w and t give a non-positive copper area A.';
+    return;
+  }
+
+  const dA=A-Aopt;
+  const relA=Math.abs(dA)/Aopt;
+  const q=w+2*p.delta;
+  if (p.hSet!==null && p.hSet<q-epsLen(q,p.hSet,p.b0)) {
+    out.textContent=`Pitch h=${p.hSet} mm is smaller than the coated width q=${fmt(q,6)} mm. Require h ≥ q.`;
+    return;
+  }
+  const g=directWTK(w,t,k,A,p);
+  if (!g) {
+    out.textContent='One complete turn does not fit, or the dimensions are invalid.';
+    return;
+  }
+  const {n,N,b:bCorr,R,L}=g;
+  const d=w-t;
+
+  const dR=Math.abs(R-p.R0);
+  const dL=Math.abs(L-p.L0);
+  const relR=dR/p.R0;
+  const relL=dL/p.L0;
+
+  out.innerHTML=`
+    <p><b>Final calculation.</b> ${optimum ? `General search: A<sub>opt</sub>=${fmt(Aopt,8)} mm², k<sub>opt</sub>=${optimum.k}.` : 'Direct calculation without an optimum for comparison.'}
+       Selected data-sheet inputs: k=${k},
+       w=${fmt(w,6)} mm and t=${fmt(t,6)} mm.
+    </p>
+    <div class="result-grid">
+      <div class="result-item"><b>Aopt</b>${fmt(Aopt,8)} mm²</div>
+      <div class="result-item"><b>k, selected</b>${k}</div>
+      <div class="result-item"><b>w, nominal</b>${fmt(w,6)} mm</div>
+      <div class="result-item"><b>t, nominal</b>${fmt(t,6)} mm</div>
+      <div class="result-item"><b>A, actual</b>${fmt(A,8)} mm²</div>
+      <div class="result-item"><b>ΔA = A−Aopt</b>${fmt(dA,8)} mm² (${fmt(100*relA,4)}%)</div>
+      <div class="result-item"><b>d = w−t</b>${fmt(d,8)} mm</div>
+      <div class="result-item"><b>w/t</b>${fmt(w/t,4)}</div>
+      <div class="result-item"><b>q, coated width</b>${fmt(g.q,6)} mm</div>
+      <div class="result-item"><b>h, axial pitch</b>${fmt(g.h,6)} mm</div>
+      <div class="result-item"><b>g, clear turn gap</b>${fmt(g.g,6)} mm</div>
+      <div class="result-item"><b>n, turns/layer</b>${n}</div>
+      <div class="result-item"><b>N = nk</b>${N}</div>
+      <div class="result-item"><b>b, mm</b>${fmt(bCorr,6)} mm</div>
+      <div class="result-item"><b>2rₒᵤₜ, mm</b>${fmt(2*g.rout,6)}</div>
+      <div class="result-item"><b>R</b>${fmt(R,6)} Ω</div>
+      <div class="result-item"><b>L</b>${fmt(L,6)} mH</div>
+      <div class="result-item"><b>|ΔR|</b>${fmt(dR,6)} Ω (${fmt(100*relR,4)}%)</div>
+      <div class="result-item"><b>|ΔL|</b>${fmt(dL,6)} mH (${fmt(100*relL,4)}%)</div>
+    </div>`;
+}
+
+document.getElementById('runBtn').addEventListener('click',()=>{
+  try { runSearch(); } catch(e) { document.getElementById('status').textContent='Error: '+e.message; console.error(e); }
+});
+document.getElementById('kSelected').addEventListener('change',()=>{
+  try { finalCalculation(); } catch(e) { console.error(e); }
+});
+document.getElementById('finalBtn').addEventListener('click',()=>{
+  try { finalCalculation(); } catch(e) { document.getElementById('finalResult').textContent='Error: '+e.message; console.error(e); }
+});
+
+window.addEventListener('load',()=>{ try { runSearch(); } catch(e) { document.getElementById('status').textContent='Error: '+e.message; console.error(e); } });
+
+
+
+
+
+</script>
+</body>
+</html>
