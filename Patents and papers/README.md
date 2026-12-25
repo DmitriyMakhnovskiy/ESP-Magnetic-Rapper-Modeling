@@ -1,6 +1,6 @@
 # Patents and papers
 
-Reference material for the study of magnetic rappers for electrostatic precipitators (ESPs).
+This folder brings together publicly available patents, research papers and technical literature used in our study of magnetic rappers for electrostatic precipitators (ESPs). These sources informed the analysis of existing designs, magnetic circuits, excitation methods and control systems, as well as the development of our computational approach. Selected Russian-language patent analyses are included as supplementary material.
 
 ## United States patents
 
