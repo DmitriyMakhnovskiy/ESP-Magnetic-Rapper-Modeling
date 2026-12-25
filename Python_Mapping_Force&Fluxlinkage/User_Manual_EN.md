@@ -103,7 +103,6 @@ Linux: the program recognizes an explicitly supplied xFEMM femmcli path with the
 Python_Mapping_Force&Fluxlinkage/
   README.md, User_Manual_EN.md, User_Manual_RU.md
   Parameters.txt                    default configuration (Rev D)
-  Parameters_quick_test.txt         same geometry, 3 × 3 test
   Materials.txt                     selected FEMM material records
   RunMaps.cmd                       Windows launcher
   main.py                           input validation, geometry/model generation
@@ -125,10 +124,17 @@ In Command Prompt navigate to the extracted project:
 ~~~bat
 cd /d "C:\RapperModel\Python_Mapping_Force&Fluxlinkage"
 RunMaps.cmd --help
-RunMaps.cmd --parameters Parameters_quick_test.txt
+copy Parameters.txt Parameters_test.txt
+notepad Parameters_test.txt
 ~~~
 
-In PowerShell use `Set-Location -LiteralPath 'C:\RapperModel\Python_Mapping_Force&Fluxlinkage'` and `.\RunMaps.cmd --parameters Parameters_quick_test.txt`. Keep the terminal open to read progress and errors.
+In the copy, change only the two settings in [map] to n_i = 3 and n_x = 3. Save and close Notepad, then run:
+
+~~~bat
+RunMaps.cmd --parameters Parameters_test.txt
+~~~
+
+Parameters_test.txt is a local test file you create yourself, not supplied in the repository. In PowerShell use `Set-Location -LiteralPath 'C:\RapperModel\Python_Mapping_Force&Fluxlinkage'` and copy the configuration with `Copy-Item -LiteralPath Parameters.txt -Destination Parameters_test.txt`; edit the two grid counts, then run `.\RunMaps.cmd --parameters Parameters_test.txt`. Keep the terminal open to read progress and errors.
 
 The quick test solves 9 points at I=0,27.5,55 A and x=0,310,620 mm. It should print a completed grid and output paths. Typical execution took around 40–60 seconds on a tested PC, but depends on hardware. At I=27.5 A, x=310 mm the full-length reference is F≈−274.079288 N, λ≈6.81707371 Wb-turn, W′≈134.587205 J; compare the same nodes with `maps/Full coil length`. Different build or rounding may introduce differences. At zero current, the reference has zero force, flux linkage and co-energy. If the test fails, troubleshoot before starting a full run.
 
@@ -140,7 +146,7 @@ The quick test solves 9 points at I=0,27.5,55 A and x=0,310,620 mm. It should pr
 | `RunMaps.cmd --geometry-only` | Create geometry manifest and FEMM model, no field solve. |
 | `RunMaps.cmd --solve 10 100` | Compute one point, 10 A and x=100 mm; print force and flux linkage (not a full map or co-energy table). |
 | `RunMaps.cmd --workers 1` | Override parallel workers, leaving configured grid unchanged; useful for troubleshooting. |
-| `py -3 main.py --parameters Parameters_quick_test.txt` | Equivalent direct entry point, without .cmd wrapper. |
+| `py -3 main.py --parameters Parameters_test.txt` | Equivalent direct entry point, without .cmd wrapper. |
 | `py -3 ViewMaps.py "maps\Coil 500 mm"` | Rebuild standalone HTML from already-computed complete tables. |
 
 The reference full grid is 50,451 solves per configuration: many hours or several days depending on hardware. Do not run both full examples merely to install or check the project. Pause other heavy computations, allow sufficient disk space and keep the computer awake. Start with a small grid and 1–2 workers.

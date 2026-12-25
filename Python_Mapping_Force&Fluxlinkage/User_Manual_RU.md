@@ -103,7 +103,6 @@ Linux: предусмотрен поиск отдельно установлен
 Python_Mapping_Force&Fluxlinkage/
   README.md, User_Manual_EN.md, User_Manual_RU.md
   Parameters.txt                    основная конфигурация (Rev D)
-  Parameters_quick_test.txt         та же геометрия, сетка 3 × 3
   Materials.txt                     выбранные записи материалов FEMM
   RunMaps.cmd                       запуск под Windows
   main.py                           проверка входных данных, генерация модели
@@ -125,10 +124,17 @@ Python_Mapping_Force&Fluxlinkage/
 ~~~bat
 cd /d "C:\RapperModel\Python_Mapping_Force&Fluxlinkage"
 RunMaps.cmd --help
-RunMaps.cmd --parameters Parameters_quick_test.txt
+copy Parameters.txt Parameters_test.txt
+notepad Parameters_test.txt
 ~~~
 
-В PowerShell: `Set-Location -LiteralPath 'C:\RapperModel\Python_Mapping_Force&Fluxlinkage'`, затем `.\RunMaps.cmd --parameters Parameters_quick_test.txt`. Не закрывайте терминал, чтобы видеть прогресс и сообщения об ошибках.
+В копии измените только два значения в секции [map]: n_i = 3 и n_x = 3. Сохраните файл, закройте Блокнот, затем запустите:
+
+~~~bat
+RunMaps.cmd --parameters Parameters_test.txt
+~~~
+
+Файл Parameters_test.txt создаётся пользователем локально, в поставку не входит. В PowerShell: `Set-Location -LiteralPath 'C:\RapperModel\Python_Mapping_Force&Fluxlinkage'`, скопируйте конфигурацию командой `Copy-Item -LiteralPath Parameters.txt -Destination Parameters_test.txt`, измените число узлов и запустите `.\RunMaps.cmd --parameters Parameters_test.txt`. Не закрывайте терминал, чтобы видеть прогресс и сообщения об ошибках.
 
 Быстрый тест вычисляет 9 точек при I=0,27.5,55 А и x=0,310,620 мм. В терминале появятся сообщение о завершении сетки и пути результатов. На проверенном ПК расчёт занимал около 40–60 секунд, но скорость зависит от компьютера. В контрольной точке I=27.5 А, x=310 мм для полной катушки F≈−274.079288 Н, λ≈6.81707371 Вб·виток, W′≈134.587205 Дж. Сравните эти и другие узлы с `maps/Full coil length`. Разные сборки FEMM могут дать отличия округления или решения. При нулевом токе эталонные сила, потокосцепление и коэнергия равны нулю. Если тест не проходит, устраните причину до запуска полной сетки.
 
@@ -140,7 +146,7 @@ RunMaps.cmd --parameters Parameters_quick_test.txt
 | `RunMaps.cmd --geometry-only` | Строит описание геометрии и FEMM-модель без решения поля. |
 | `RunMaps.cmd --solve 10 100` | Одна точка: 10 А, x=100 мм; печатает силу и потокосцепление, не строит карту и таблицу коэнергии. |
 | `RunMaps.cmd --workers 1` | Переопределяет число параллельных задач, сохраняя сетку; удобно для диагностики. |
-| `py -3 main.py --parameters Parameters_quick_test.txt` | Прямой запуск Python без .cmd. |
+| `py -3 main.py --parameters Parameters_test.txt` | Прямой запуск Python без .cmd. |
 | `py -3 ViewMaps.py "maps\Coil 500 mm"` | Пересоздаёт автономный HTML по готовым полным таблицам. |
 
 Полная сетка содержит 50 451 расчёт на конфигурацию. Это может занять много часов или несколько суток в зависимости от ПК. Не запускайте обе полные карты для одной проверки установки. Обеспечьте доступное место и отсутствие перехода компьютера в сон, остановите посторонние тяжёлые задачи. Начните с малой сетки и 1–2 параллельных задач.

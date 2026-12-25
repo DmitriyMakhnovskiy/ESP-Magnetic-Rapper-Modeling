@@ -83,9 +83,11 @@ The optional grade is a documentation label, not a FEMM material model.
        set "TEMP=C:\RapperTemp"
        set "TMP=C:\RapperTemp"
 
-4. Start with the nine-point smoke test:
+4. For a nine-point smoke test, make a local copy of Parameters.txt, name it Parameters_test.txt, and set n_i = 3 and n_x = 3 in [map], leaving the other settings unchanged:
 
-       RunMaps.cmd --parameters Parameters_quick_test.txt
+       copy Parameters.txt Parameters_test.txt
+       notepad Parameters_test.txt
+       RunMaps.cmd --parameters Parameters_test.txt
 
    It creates three text tables and an interactive HTML viewer. Do not start with the full grid just to verify installation. The two full examples can take many hours or longer, depending on hardware.
 
