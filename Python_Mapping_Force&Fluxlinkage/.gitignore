@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+.idea/
+tools/femm42/
+/Geometry.txt
+/models/
+/maps/map_*/
+/maps/checkpoints/
+*.sqlite3-wal
+*.sqlite3-shm
